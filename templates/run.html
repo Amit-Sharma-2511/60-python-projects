@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Running {{ project }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    <!-- PyScript to run Python directly in the browser! -->
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+
+    <style>
+        body { background-color: var(--bg-dark); }
+        .terminal-wrapper {
+            margin: 3rem auto;
+            max-width: 900px;
+            background: #0f172a;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+            padding: 2rem;
+            min-height: 400px;
+        }
+        .header-top {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 1rem;
+        }
+        .back-btn {
+            background: rgba(255,255,255,0.1); color: white; border-radius: 6px;
+            padding: 0.5rem 1rem; text-decoration: none; font-size: 0.9rem; font-weight: 600;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.2); }
+        .terminal-header { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 1rem; font-family: var(--font-mono); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="terminal-wrapper">
+            <div class="header-top">
+                <a href="/" class="back-btn">&larr; Back to Dashboard</a>
+                <h2 style="margin:0;">{{ project.replace('_', ' ') }}</h2>
+            </div>
+            
+            <div class="terminal-header">
+                System: PyScript Browser Environment (Terminal Mode)<br>
+                Note: Graphical user interfaces (like default tkinter) do not work in the browser.
+            </div>
+
+            <!-- The actual Python code execution tag using PyScript terminal -->
+            <script type="py" terminal>
+{{ code | safe }}
+            </script>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ project_title }} — Arcade Console</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@900&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #0f172a; padding: 2rem; }
+        .console-box { background: #1e293b; border-radius: 40px; border: 8px solid #334155; padding: 2rem; width: 100%; max-width: 600px; box-shadow: 0 50px 0 #0f172a, 0 80px 100px rgba(0,0,0,0.6); position: relative; }
+        
+        .screen { background: #000; border: 15px solid #000; border-radius: 20px; min-height: 350px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+        .screen-content { font-family: 'Press Start 2P', cursive; color: #10b981; font-size: 1.2rem; text-align: center; line-height: 1.8; animation: blink 1.5s infinite; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-top: 3rem; padding: 0 1rem; }
+        .d-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .btn-pad { width: 40px; height: 40px; background: #334155; border-radius: 6px; box-shadow: 0 4px #000; cursor: pointer; }
+        
+        .action-buttons { display: flex; gap: 20px; }
+        .btn-action { width: 60px; height: 60px; border-radius: 50%; border: none; cursor: pointer; box-shadow: 0 6px #000; transition: 0.1s; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+        .btn-action:active { transform: translateY(4px); box-shadow: 0 2px #000; }
+        .btn-red { background: #f43f5e; color: white; }
+        .btn-blue { background: #3b82f6; color: white; }
+
+        .back-nav { position: absolute; top: 1rem; left: 1rem; font-family: 'Press Start 2P'; font-size: 0.6rem; color: #64748b; text-decoration: none; }
+        .game-title { color: white; margin-bottom: 2rem; font-size: 1.8rem; letter-spacing: -1px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <h1 class="game-title">{{ project_title }}</h1>
+        <div class="console-box">
+            <a href="/" class="back-nav">EXIT</a>
+            <div class="screen">
+                <div class="screen-content" id="screenMsg">
+                    READY PLAYER ONE<br><br>
+                    <span style="font-size:0.6rem; color:#64748b;">PRESS START TO BEGIN</span>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <div class="d-pad">
+                    <div></div><div class="btn-pad"></div><div></div>
+                    <div class="btn-pad"></div><div class="btn-pad" style="background:transparent; box-shadow:none;"></div><div class="btn-pad"></div>
+                    <div></div><div class="btn-pad"></div><div></div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="btn-action btn-blue" onclick="play()">A</button>
+                    <button class="btn-action btn-red" onclick="play()">B</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function play() {
+            const msg = document.getElementById('screenMsg');
+            msg.innerHTML = "LOADING...";
+            
+            try {
+                const res = await fetch('/api/execute_generic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ project: "{{ project_title }}" })
+                });
+                const data = await res.json();
+                
+                msg.innerHTML = `GAME STARTED!<br><br><span style="font-size:0.6rem; color:#60a5fa">${data.message}</span><br><br>SCORE: ${data.records_processed}`;
+            } catch(e) {
+                msg.innerHTML = "SERVER ERROR";
+            }
+        }
+    </script>
+</body>
+</html>

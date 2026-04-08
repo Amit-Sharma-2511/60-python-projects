@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>E-Commerce Store</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { padding: 4rem 2rem; min-height: 100vh; }
+        .store-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3rem; background: var(--glass-bg); backdrop-filter: blur(12px); padding: 1.5rem 2rem; border-radius: 20px; border: 1px solid var(--glass-border); }
+        .store-title { font-size: 2rem; color: white; margin: 0; display:flex; align-items:center; gap: 0.5rem; }
+        .cart-btn { background: var(--text-main); color: var(--bg-dark); border: none; padding: 0.8rem 1.5rem; border-radius: 99px; font-family: inherit; font-weight: 700; cursor: pointer; transition: all 0.2s; font-size: 1rem; display:flex; align-items:center; gap:0.5rem; }
+        .cart-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(255,255,255,0.2); }
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2rem; }
+        .product-card { background: rgba(30, 32, 45, 0.6); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.05); border-radius: 20px; padding: 2rem; text-align: center; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .product-card:hover { transform: translateY(-10px); border-color: rgba(96, 165, 250, 0.4); box-shadow: 0 15px 40px rgba(0,0,0,0.4); }
+        .p-img { font-size: 5rem; margin-bottom: 1rem; display: block; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.3)); }
+        .p-title { font-size: 1.3rem; margin-bottom: 0.5rem; color: white; }
+        .p-desc { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+        .p-foot { display: flex; justify-content: space-between; align-items: center; }
+        .p-price { font-size: 1.4rem; font-weight: 800; color: #60a5fa; }
+        .btn-add { background: #3b82f6; color: white; border: none; padding: 0.6rem 1.2rem; border-radius: 10px; font-family: inherit; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .btn-add:hover { background: #2563eb; }
+        .back-nav { position: absolute; top: -40px; left: 0; text-decoration: none; color: var(--text-muted); font-weight: 500; transition: color 0.2s; }
+        .back-nav:hover { color: white; }
+    </style>
+</head>
+<body>
+    <div class="orbs" aria-hidden="true"><div class="orb o1"></div><div class="orb o2" style="background: rgba(96, 165, 250, 0.2);"></div></div>
+    
+    <div class="container app-container" style="position: relative;">
+        <a href="/" class="back-nav">&larr; Back to Dashboard</a>
+        
+        <header class="store-header">
+            <h1 class="store-title">🛍️ PyStore</h1>
+            <button class="cart-btn" onclick="toggleCart()">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                Cart (<span id="cartCount">0</span>)
+            </button>
+        </header>
+
+        <!-- Dynamic Cart Side Panel -->
+        <div id="cartModal" style="position:fixed; top:0; right:-400px; width:350px; height:100vh; background:#1e202d; border-left:1px solid rgba(255,255,255,0.1); z-index:1000; padding:2rem; box-shadow:-20px 0 50px rgba(0,0,0,0.5); transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1); display:flex; flex-direction:column; box-sizing:border-box;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+                <h2 style="color:white; margin:0;">Your Cart</h2>
+                <button onclick="toggleCart()" style="background:none; border:none; color:white; font-size:2rem; cursor:pointer; line-height:1;">&times;</button>
+            </div>
+            <div id="cartItems" style="flex:1; overflow-y:auto; color:var(--text-muted); display:flex; flex-direction:column; gap:1rem;">Your cart is beautifully empty.</div>
+            <div style="margin-top:2rem; padding-top:2rem; border-top:1px solid rgba(255,255,255,0.1);">
+                <div style="display:flex; justify-content:space-between; color:white; font-size:1.3rem; font-weight:800; margin-bottom:1rem;">
+                    <span>Total:</span> <span id="cartTotal">$0.00</span>
+                </div>
+                <button style="width:100%; background:linear-gradient(135deg, #3b82f6, #4f46e5); color:white; border:none; padding:1.2rem; border-radius:12px; font-weight:700; cursor:pointer; font-size:1.1rem; box-shadow: 0 10px 20px rgba(59, 130, 246, 0.3);">Secure Checkout</button>
+            </div>
+        </div>
+
+        <div class="products-grid" id="productGrid">
+            <!-- Loaded via Python API -->
+        </div>
+    </div>
+
+    <script>
+        let cartItems = [];
+        let cartOpen = false;
+        
+        async function loadProducts() {
+            try {
+                const res = await fetch('/api/ecommerce/products');
+                const products = await res.json();
+                const grid = document.getElementById('productGrid');
+                grid.innerHTML = '';
+                
+                products.forEach(p => {
+                    const escName = p.name.replace(/'/g, "\\'");
+                    grid.innerHTML += `
+                        <div class="product-card">
+                            <span class="p-img">${p.img}</span>
+                            <h3 class="p-title">${p.name}</h3>
+                            <p class="p-desc">${p.category}</p>
+                            <div class="p-foot">
+                                <span class="p-price">$${p.price}</span>
+                                <button class="btn-add" onclick="addToCart('${escName}', ${p.price})">Add to Cart</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                document.getElementById('productGrid').innerHTML = '<p>Error loading products from server.</p>';
+            }
+        }
+        
+        function addToCart(name, price) {
+            cartItems.push({name, price});
+            updateCartUI();
+            
+            // Interaction pop
+            const btn = document.querySelector('.cart-btn');
+            btn.style.transform = 'scale(1.1)';
+            setTimeout(() => btn.style.transform = 'none', 150);
+        }
+
+        function toggleCart() {
+            cartOpen = !cartOpen;
+            document.getElementById('cartModal').style.right = cartOpen ? '0' : '-400px';
+        }
+
+        function updateCartUI() {
+            document.getElementById('cartCount').textContent = cartItems.length;
+            const container = document.getElementById('cartItems');
+            if (cartItems.length === 0) {
+                container.innerHTML = 'Your cart is beautifully empty.';
+                document.getElementById('cartTotal').textContent = '$0.00';
+                return;
+            }
+            
+            container.innerHTML = '';
+            let total = 0;
+            cartItems.forEach((item, index) => {
+                total += item.price;
+                container.innerHTML += `
+                    <div style="display:flex; justify-content:space-between; background:rgba(0,0,0,0.2); padding:1rem; border-radius:10px; border:1px solid rgba(255,255,255,0.05); text-align:left;">
+                        <span style="color:white; font-weight:500;">${item.name}</span>
+                        <span style="color:#60a5fa; font-weight:700;">$${item.price.toFixed(2)}</span>
+                    </div>
+                `;
+            });
+            document.getElementById('cartTotal').textContent = '$' + total.toFixed(2);
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>

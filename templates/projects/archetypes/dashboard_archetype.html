@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ project_title }} — Data Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 100vh; background: #f8fafc; padding: 2rem; color: #1e293b; }
+        .dash-layout { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2rem; width: 100%; max-width: 1200px; margin-top: 2rem; }
+        
+        .header { width: 100%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 1.5rem; }
+        .card { background: white; border-radius: 24px; padding: 2rem; border: 1px solid #e2e8f0; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .hero-card { grid-column: span 2; }
+        
+        .val { font-size: 2.5rem; font-weight: 900; color: #0f172a; margin: 1rem 0; }
+        .label { color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-size: 0.75rem; }
+        
+        .chart-mock { height: 150px; background: #f1f5f9; border-radius: 12px; margin-top: 1rem; position: relative; overflow: hidden; display: flex; align-items: flex-end; gap: 4px; padding: 0 10px; }
+        .bar { flex: 1; background: #3b82f6; border-radius: 4px 4px 0 0; transition: 0.5s; }
+
+        .btn-sync { background: #0f172a; color: white; border: none; padding: 1rem 2rem; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn-sync:hover { background: #334155; transform: translateY(-2px); }
+
+        .back-nav { color: #64748b; text-decoration: none; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div>
+                <a href="/" class="back-nav">← SYSTEM_DASHBOARD</a>
+                <h1 style="margin-top:0.5rem; font-size:1.8rem;">{{ project_title }}</h1>
+            </div>
+            <button class="btn-sync" onclick="sync()">Sync Records</button>
+        </header>
+
+        <div class="dash-layout">
+            <div class="card hero-card">
+                <div class="label">Analytical Summary</div>
+                <div class="val" id="mainVal">Active Monitoring</div>
+                <div class="chart-mock" id="chart">
+                    <div class="bar" style="height: 40%"></div>
+                    <div class="bar" style="height: 70%"></div>
+                    <div class="bar" style="height: 50%"></div>
+                    <div class="bar" style="height: 90%"></div>
+                    <div class="bar" style="height: 30%"></div>
+                    <div class="bar" style="height: 60%"></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="label">System Latency</div>
+                <div class="val" id="latVal">0 ms</div>
+                <p style="color:#64748b; font-size:0.9rem;">Real-time execution telemetry.</p>
+            </div>
+
+            <div class="card">
+                <div class="label">Data Points</div>
+                <div class="val" id="recVal">0</div>
+                <p style="color:#64748b; font-size:0.9rem;">Total processed records.</p>
+            </div>
+
+            <div class="card" style="grid-column: span 2;">
+                <div class="label">Operational Status</div>
+                <div style="display:flex; gap:10px; margin-top:1rem;">
+                    <span style="background:#dcfce7; color:#15803d; padding:0.4rem 1rem; border-radius:99px; font-size:0.8rem; font-weight:700;">STABLE</span>
+                    <span style="background:#e0f2fe; color:#0369a1; padding:0.4rem 1rem; border-radius:99px; font-size:0.8rem; font-weight:700;">ENCRYPTED</span>
+                </div>
+                <p id="statusMsg" style="margin-top:1.5rem; font-weight:500;">Ready for data synchronization.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function sync() {
+            document.getElementById('mainVal').style.opacity = '0.5';
+            
+            try {
+                const res = await fetch('/api/execute_generic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ project: "{{ project_title }}" })
+                });
+                const data = await res.json();
+                
+                document.getElementById('mainVal').textContent = "Sync Complete";
+                document.getElementById('latVal').textContent = data.latency + " ms";
+                document.getElementById('recVal').textContent = data.records_processed;
+                document.getElementById('statusMsg').textContent = data.message;
+                document.getElementById('mainVal').style.opacity = '1';
+                
+                // Randomize bars
+                document.querySelectorAll('.bar').forEach(b => {
+                    b.style.height = Math.random() * 90 + 10 + '%';
+                });
+            } catch(e) {
+                alert("Sync failed.");
+            }
+        }
+    </script>
+</body>
+</html>

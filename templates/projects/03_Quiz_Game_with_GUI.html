@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Quiz Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { min-height: 90vh; display: flex; justify-content: center; align-items: center; padding: 2rem; }
+        .quiz-box { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); width: 100%; max-width: 600px; border-radius: 24px; padding: 3rem; box-shadow: 0 20px 50px rgba(0,0,0,0.5); position: relative; text-align: center; }
+        
+        .quiz-header { margin-bottom: 2rem; }
+        .quiz-title { font-size: 2rem; color: white; display:flex; justify-content:center; align-items:center; gap:0.5rem; }
+        .score-badge { position: absolute; top: 1.5rem; right: 1.5rem; background: rgba(59, 130, 246, 0.2); color: #60a5fa; padding: 0.5rem 1rem; border-radius: 99px; font-weight: 700; border: 1px solid rgba(59, 130, 246, 0.4); }
+
+        #question-text { font-size: 1.4rem; color: white; margin-bottom: 2rem; line-height: 1.4; min-height: 60px; display: flex; align-items: center; justify-content: center; }
+        
+        .options-grid { display: flex; flex-direction: column; gap: 1rem; }
+        .option-btn { background: rgba(255,255,255,0.05); color: var(--text-main); border: 1px solid rgba(255,255,255,0.1); padding: 1.2rem; border-radius: 12px; font-size: 1.1rem; cursor: pointer; transition: 0.2s; font-family: inherit; font-weight: 500; }
+        .option-btn:hover { background: rgba(59, 130, 246, 0.1); border-color: #3b82f6; transform: translateY(-2px); }
+        .option-btn.correct { background: #10b981; color: white; border-color: #10b981; }
+        .option-btn.wrong { background: #ef4444; color: white; border-color: #ef4444; }
+
+        .next-btn { background: #3b82f6; color: white; border: none; padding: 1rem 2rem; border-radius: 99px; font-weight: 700; font-size: 1.1rem; cursor: pointer; transition: 0.2s; margin-top: 2rem; display: none; font-family: inherit; }
+        .next-btn:hover { background: #2563eb; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(59, 130, 246, 0.4); }
+
+        .back-nav { position: absolute; top: -40px; left: 0; text-decoration: none; color: var(--text-muted); font-weight: 500; display:flex; align-items:center; gap:0.5rem; transition: color 0.2s; }
+        .back-nav:hover { color: white; }
+    </style>
+</head>
+<body>
+    <div class="orbs" aria-hidden="true"><div class="orb o1" style="background: rgba(236, 72, 153, 0.15)"></div></div>
+    
+    <div class="container app-container">
+        <div class="quiz-box">
+            <a href="/" class="back-nav">&larr; Dashboard</a>
+            
+            <div class="score-badge">Score: <span id="score">0</span></div>
+            
+            <div class="quiz-header">
+                <h1 class="quiz-title">🧠 Interactive Quiz</h1>
+                <p style="color:var(--text-muted); margin-top:0.5rem;">Question <span id="q-num">1</span> of <span id="q-total">?</span></p>
+            </div>
+            
+            <div id="quiz-area">
+                <div id="question-text">Loading question...</div>
+                <div class="options-grid" id="options"></div>
+                <button class="next-btn" id="next-btn" onclick="nextQuestion()">Next Question &rarr;</button>
+            </div>
+            
+            <div id="result-area" style="display:none; padding: 2rem 0;">
+                <h2 style="font-size:2.5rem; color:white; margin-bottom:1rem;">Quiz Complete!</h2>
+                <p style="font-size:1.2rem; color:var(--text-muted); margin-bottom:2rem;">You scored <span id="final-score" style="color:#10b981; font-weight:800; font-size:1.5rem;">0</span> out of <span id="final-total">0</span>!</p>
+                <button class="option-btn" style="background:#3b82f6; border:none; color:white;" onclick="location.reload()">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let questions = [];
+        let currentIdx = 0;
+        let score = 0;
+
+        async function loadQuiz() {
+            const res = await fetch('/api/quiz');
+            questions = await res.json();
+            document.getElementById('q-total').textContent = questions.length;
+            showQuestion();
+        }
+
+        function showQuestion() {
+            document.getElementById('next-btn').style.display = 'none';
+            const q = questions[currentIdx];
+            document.getElementById('q-num').textContent = currentIdx + 1;
+            document.getElementById('question-text').textContent = q.q;
+            
+            const opts = document.getElementById('options');
+            opts.innerHTML = '';
+            
+            q.options.forEach((optText, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = optText;
+                btn.onclick = () => checkAnswer(i, btn);
+                opts.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedIdx, btn) {
+            // Disable all
+            const btns = document.getElementById('options').querySelectorAll('.option-btn');
+            btns.forEach(b => b.onclick = null);
+            
+            const q = questions[currentIdx];
+            if (selectedIdx === q.answer) {
+                btn.classList.add('correct');
+                score++;
+                document.getElementById('score').textContent = score;
+            } else {
+                btn.classList.add('wrong');
+                btns[q.answer].classList.add('correct'); // Highlight correct
+            }
+            
+            document.getElementById('next-btn').style.display = 'inline-block';
+        }
+
+        function nextQuestion() {
+            currentIdx++;
+            if (currentIdx < questions.length) {
+                showQuestion();
+            } else {
+                document.getElementById('quiz-area').style.display = 'none';
+                document.getElementById('result-area').style.display = 'block';
+                document.getElementById('final-score').textContent = score;
+                document.getElementById('final-total').textContent = questions.length;
+            }
+        }
+
+        loadQuiz();
+    </script>
+</body>
+</html>

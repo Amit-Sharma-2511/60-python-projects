@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ project_title }} — Neural Lab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #020617; }
+        .lab-frame { background: rgba(15, 23, 42, 0.8); border: 2px solid #334155; border-radius: 40px; width: 100%; max-width: 1100px; padding: 3rem; position: relative; overflow: hidden; box-shadow: 0 0 100px rgba(59, 130, 246, 0.2); }
+        
+        .scanner-grid { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px); background-size: 40px 40px; z-index: 1; pointer-events: none; }
+        .scanning-line { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: rgba(59, 130, 246, 0.5); box-shadow: 0 0 20px #3b82f6; animation: scan 4s linear infinite; z-index: 2; }
+        @keyframes scan { from { top: 0; } to { top: 100%; } }
+
+        .lab-header { display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 10; margin-bottom: 3rem; }
+        .ai-title { font-size: 2.5rem; font-weight: 900; color: white; letter-spacing: -2px; }
+        .ai-status { color: #22c55e; font-family: 'JetBrains Mono'; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 2px; }
+
+        .simulation-view { display: grid; grid-template-columns: 1fr 350px; gap: 2rem; position: relative; z-index: 10; }
+        .render-area { background: #000; border: 1px solid #3b82f6; border-radius: 20px; min-height: 400px; display: flex; align-items: center; justify-content: center; position: relative; }
+        .target-lock { width: 200px; height: 200px; border: 2px dashed #3b82f6; border-radius: 20px; position: relative; animation: pulse 2s infinite; }
+        .target-lock::before { content: 'TARGET_ACQUIRED'; position: absolute; top: -30px; left: 50%; transform: translateX(-50%); font-family: 'JetBrains Mono'; color: #3b82f6; font-size: 0.7rem; }
+        @keyframes pulse { 0% { opacity: 0.3; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1); } 100% { opacity: 0.3; transform: scale(0.95); } }
+
+        .log-panel { background: rgba(0,0,0,0.5); border-radius: 20px; padding: 1.5rem; font-family: 'JetBrains Mono'; font-size: 0.8rem; color: #94a3b8; height: 400px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.05); }
+        .log-entry { margin-bottom: 0.5rem; line-height: 1.4; }
+        .log-entry.success { color: #22c55e; }
+
+        .btn-launch { background: #3b82f6; color: white; border: none; padding: 1.2rem; border-radius: 12px; font-weight: 800; cursor: pointer; margin-top: 2rem; width: 100%; font-family: 'Outfit'; transition: 0.3s; }
+        .btn-launch:hover { background: #2563eb; transform: scale(1.02); box-shadow: 0 0 30px rgba(59, 130, 246, 0.5); }
+        
+        .back-nav { position: absolute; top: 2rem; left: 2rem; color: #64748b; text-decoration: none; font-weight: 700; z-index: 100; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <a href="/" class="back-nav">← SHUTDOWN_SYSTEM</a>
+        <div class="lab-frame">
+            <div class="scanner-grid"></div>
+            <div class="scanning-line"></div>
+            
+            <div class="lab-header">
+                <div>
+                    <h1 class="ai-title">{{ project_title }}</h1>
+                    <div class="ai-status">Neural Simulation :: Active</div>
+                </div>
+                <div style="text-align: right; color: #64748b; font-family: 'JetBrains Mono'; font-size: 0.8rem;">
+                    VERSION: 4.2.0<br>NODE_ID: 0x9f2a
+                </div>
+            </div>
+
+            <div class="simulation-view">
+                <div class="render-area">
+                    <div class="target-lock"></div>
+                    <div id="resultLayer" style="position:absolute; bottom:20px; color:#3b82f6; font-family:'JetBrains Mono'; font-size: 0.9rem;"></div>
+                </div>
+                <div class="log-panel" id="log">
+                    <div class="log-entry">[0.00s] SYSTEM_READY</div>
+                    <div class="log-entry">[0.01s] CORE_ENGINE_INITIALIZED</div>
+                    <div class="log-entry">[0.02s] WAITING_FOR_USER_INPUT...</div>
+                </div>
+            </div>
+
+            <button class="btn-launch" onclick="runAI()">START NEURAL SEQUENCE</button>
+        </div>
+    </div>
+
+    <script>
+        async function runAI() {
+            const log = document.getElementById('log');
+            log.innerHTML += `<div class="log-entry">[${(Math.random()*2).toFixed(2)}s] INITIATING_REQUEST...</div>`;
+            log.scrollTop = log.scrollHeight;
+
+            try {
+                const res = await fetch('/api/execute_generic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ project: "{{ project_title }}" })
+                });
+                const data = await res.json();
+                
+                log.innerHTML += `<div class="log-entry success">[OK] ${data.message}</div>`;
+                log.innerHTML += `<div class="log-entry">[DATA] Latency: ${data.latency}ms</div>`;
+                log.innerHTML += `<div class="log-entry">[DATA] Records: ${data.records_processed}</div>`;
+                document.getElementById('resultLayer').textContent = "PROCESS_COMPLETE: 100%";
+                log.scrollTop = log.scrollHeight;
+            } catch(e) {
+                log.innerHTML += `<div class="log-entry" style="color:#ef4444">[ERR] CONNECTION_FAILED</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

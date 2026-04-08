@@ -1,0 +1,5 @@
+# 08 Hangman Game
+# Start coding your project here!
+
+if __name__ == '__main__':
+    print('Hello from 08_Hangman_Game!')

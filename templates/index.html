@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Projects Hub ✦</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="orbs" aria-hidden="true">
+        <div class="orb o1"></div>
+        <div class="orb o2"></div>
+        <div class="orb o3"></div>
+    </div>
+
+    <header class="hub-header">
+        <div class="container header-inner">
+            <div class="logo">
+                <span class="logo-icon">🐍</span>
+                <span class="logo-text">Python<span class="gradient-text">Hub</span></span>
+            </div>
+            <nav class="filters">
+                <button class="filter-btn active" data-filter="all">All Projects</button>
+                <button class="filter-btn" data-filter="Beginner">Beginner</button>
+                <button class="filter-btn" data-filter="Intermediate">Intermediate</button>
+                <button class="filter-btn" data-filter="Advanced">Advanced</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content" style="position: relative; z-index: 10;">
+        <section class="hero-section">
+            <div class="hero-badge">✦ 60 Projects · From Zero to Hero</div>
+            <h1 class="hero-title">The Ultimate <span class="gradient-text">Python</span> Journey</h1>
+            <p class="hero-sub">Explore, run, and modify 60 carefully curated Python projects designed to elevate your programming skills to the next level.</p>
+        </section>
+
+        <div class="projects-grid" id="projectsGrid">
+            {% for category, projs in projects.items() %}
+                {% for proj in projs %}
+                    {% set clean_name = proj.split('_', 1)[1].replace('_', ' ') %}
+                    <div class="project-card" data-category="{{ category }}">
+                        <div class="card-glass">
+                            <div class="card-header">
+                                <span class="category-badge {{ category.lower() }}">{{ category }}</span>
+                                <span class="proj-number">#{{ proj.split('_')[0] }}</span>
+                            </div>
+                            <h3 class="card-title">{{ clean_name }}</h3>
+                            <div class="card-footer">
+                                <a href="/run/{{ category }}/{{ proj }}" class="launch-btn">
+                                    <span>Launch Web App</span>
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% endfor %}
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" style="position: fixed; bottom: -50px; left: 50%; transform: translateX(-50%); background: #10b981; color: white; padding: 12px 24px; border-radius: 99px; font-weight: 600; font-family: 'Outfit', sans-serif; transition: bottom 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 9999; pointer-events: none;">
+        Command copied to clipboard! Paste it in your terminal.
+    </div>
+
+    <script>
+        // Simple client-side filtering
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const cards = document.querySelectorAll('.project-card');
+
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                const filter = btn.dataset.filter;
+
+                cards.forEach(card => {
+                    if (filter === 'all' || card.dataset.category === filter) {
+                        card.style.display = 'flex'; // Use flex since card is flex
+                        card.style.animation = 'none';
+                        card.offsetHeight; /* trigger reflow */
+                        card.style.animation = null;
+                        card.classList.add('fade-in');
+                    } else {
+                        card.style.display = 'none';
+                        card.classList.remove('fade-in');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

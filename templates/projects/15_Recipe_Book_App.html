@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Recipe Book</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { min-height: 90vh; padding: 2rem; max-width: 1200px; margin: 0 auto; }
+        .back-nav { display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; color: var(--text-muted); font-weight: 500; margin-bottom: 2rem; transition: 0.2s; }
+        .back-nav:hover { color: white; }
+        
+        .header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 3rem; }
+        .title { font-size: 3rem; color: white; margin-bottom: 0.5rem; }
+        .subtitle { color: var(--text-muted); font-size: 1.1rem; }
+        .btn-add { background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 0.8rem 1.5rem; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; font-family: inherit; }
+        .btn-add:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(16, 185, 129, 0.4); }
+
+        .recipe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2rem; }
+        .recipe-card { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 20px; padding: 2rem; transition: 0.3s; position: relative; overflow: hidden; }
+        .recipe-card:hover { transform: translateY(-5px); border-color: rgba(255,255,255,0.15); box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
+        
+        .r-img { font-size: 4rem; margin-bottom: 1rem; display: block; }
+        .r-title { font-size: 1.4rem; color: white; margin-bottom: 0.5rem; }
+        .r-meta { display: flex; gap: 1rem; margin-bottom: 1rem; }
+        .meta-tag { background: rgba(255,255,255,0.05); padding: 0.3rem 0.8rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; color: #a7f3d0; border: 1px solid rgba(167, 243, 208, 0.2); }
+        .meta-tag.diff-Easy { color: #60a5fa; border-color: rgba(96, 165, 250, 0.2); }
+        .meta-tag.diff-Medium { color: #fcd34d; border-color: rgba(252, 211, 77, 0.2); }
+        .meta-tag.diff-Advanced { color: #f87171; border-color: rgba(248, 113, 113, 0.2); }
+        .r-desc { color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
+        .btn-view { display: block; width: 100%; padding: 0.8rem; margin-top: 1.5rem; border-radius: 10px; background: rgba(59, 130, 246, 0.1); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.2); font-weight: 600; text-align: center; cursor: pointer; transition: 0.2s; }
+        .recipe-card:hover .btn-view { background: #3b82f6; color: white; }
+    </style>
+</head>
+<body>
+    <div class="orbs" aria-hidden="true"><div class="orb o1" style="background: rgba(16, 185, 129, 0.15)"></div></div>
+    
+    <div class="app-container">
+        <a href="/" class="back-nav">&larr; Back to Dashboard</a>
+        
+        <div class="header">
+            <div>
+                <h1 class="title">🍳 Digital Recipe Book</h1>
+                <div class="subtitle">Discover and manage your favorite culinary creations.</div>
+            </div>
+            <button class="btn-add" onclick="alert('Saving new recipes to DB requires login!')">+ New Recipe</button>
+        </div>
+
+        <div class="recipe-grid" id="grid">
+            <div style="color:white; font-size:1.2rem;">Loading delicious recipes from backend...</div>
+        </div>
+    </div>
+
+    <script>
+        async function loadRecipes() {
+            try {
+                const res = await fetch('/api/recipes');
+                const recipes = await res.json();
+                
+                const grid = document.getElementById('grid');
+                grid.innerHTML = '';
+                
+                recipes.forEach(r => {
+                    grid.innerHTML += `
+                        <div class="recipe-card fade-in">
+                            <span class="r-img">${r.img}</span>
+                            <h3 class="r-title">${r.name}</h3>
+                            <div class="r-meta">
+                                <span class="meta-tag">⏱️ ${r.time}</span>
+                                <span class="meta-tag diff-${r.diff}">${r.diff}</span>
+                            </div>
+                            <p class="r-desc">${r.desc}</p>
+                            <div class="btn-view" onclick="alert('Full recipe instructions for ${r.name} are loaded here!')">View Recipe</div>
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                document.getElementById('grid').innerHTML = '<div style="color:red;">Failed to load recipes.</div>';
+            }
+        }
+        loadRecipes();
+    </script>
+</body>
+</html>

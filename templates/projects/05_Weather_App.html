@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Weather App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 85vh; text-align: center; }
+        .glass-box { background: var(--glass-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); padding: 3rem; border-radius: 24px; width: 100%; max-width: 480px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); position: relative; }
+        .title { font-size: 2rem; margin-bottom: 0.5rem; color: white; }
+        .sub { color: var(--text-muted); margin-bottom: 2rem; font-size: 1rem; }
+        .input-group { display: flex; gap: 0.5rem; margin-bottom: 2rem; }
+        .input-field { flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); padding: 1rem; border-radius: 12px; color: white; font-size: 1.1rem; font-family: inherit; font-weight: 500; }
+        .input-field:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+        .btn { background: #38bdf8; color: #082f49; border: none; padding: 1rem 1.5rem; border-radius: 12px; font-family: inherit; font-weight: 700; cursor: pointer; transition: all 0.2s; font-size: 1.1rem; }
+        .btn:hover { background: #0ea5e9; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(56, 189, 248, 0.4); }
+        .weather-card { background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(56, 189, 248, 0.1)); padding: 2rem; border-radius: 16px; border: 1px solid rgba(56, 189, 248, 0.2); display: none; }
+        .w-city { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .w-temp { font-size: 4rem; font-weight: 800; color: white; line-height: 1; margin-bottom: 0.5rem; }
+        .w-desc { font-size: 1.2rem; color: #e0f2fe; text-transform: capitalize; }
+        .loading { display: none; color: var(--text-muted); margin-top: 1rem; }
+        .back-nav { position: absolute; top: -50px; left: 0; text-decoration: none; color: var(--text-muted); font-weight: 500; transition: color 0.2s; }
+        .back-nav:hover { color: white; }
+    </style>
+</head>
+<body>
+    <div class="orbs" aria-hidden="true"><div class="orb o1" style="background: rgba(56, 189, 248, 0.15)"></div></div>
+    
+    <div class="container app-container">
+        <div class="glass-box">
+            <a href="/" class="back-nav">&larr; Back to Dashboard</a>
+            
+            <h1 class="title">☁️ Weather Now</h1>
+            <p class="sub">Get real-time weather using Python backend</p>
+            
+            <div class="input-group">
+                <input type="text" id="cityInput" class="input-field" placeholder="Enter city name..." value="London">
+                <button id="searchBtn" class="btn">Search</button>
+            </div>
+            
+            <div class="loading" id="loader">Fetching from Python API...</div>
+            
+            <div class="weather-card" id="weatherCard">
+                <div class="w-city" id="wCity">London</div>
+                <div class="w-temp"><span id="wTemp">20</span>°C</div>
+                <div class="w-desc" id="wDesc">Partly cloudy</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('searchBtn').addEventListener('click', fetchWeather);
+        document.getElementById('cityInput').addEventListener('keypress', e => { if(e.key === 'Enter') fetchWeather() });
+
+        async function fetchWeather() {
+            const city = document.getElementById('cityInput').value || 'London';
+            document.getElementById('weatherCard').style.display = 'none';
+            document.getElementById('loader').style.display = 'block';
+            
+            try {
+                const res = await fetch('/api/weather', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ city })
+                });
+                const data = await res.json();
+                
+                if(data.error) throw new Error(data.error);
+
+                document.getElementById('wCity').textContent = data.city.charAt(0).toUpperCase() + data.city.slice(1);
+                document.getElementById('wTemp').textContent = data.temp;
+                document.getElementById('wDesc').textContent = data.desc;
+                
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('weatherCard').style.display = 'block';
+            } catch (err) {
+                document.getElementById('loader').style.display = 'none';
+                alert("Could not fetch weather. Please try another city.");
+            }
+        }
+        
+        // Initial load
+        fetchWeather();
+    </script>
+</body>
+</html>

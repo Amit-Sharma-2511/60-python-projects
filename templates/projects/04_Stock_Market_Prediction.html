@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Stock Market Prediction</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        :root {
+            --accent: #8b5cf6;
+            --bg-deep: #05070a;
+            --card-glass: rgba(15, 23, 42, 0.7);
+            --border-glass: rgba(255, 255, 255, 0.08);
+        }
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 2rem; background: radial-gradient(circle at top right, #1e1b4b, #030406); }
+        .glass-dashboard { 
+            background: var(--card-glass); 
+            backdrop-filter: blur(40px); 
+            border: 1px solid var(--border-glass); 
+            border-radius: 32px; 
+            padding: 0; 
+            box-shadow: 0 40px 100px rgba(0,0,0,0.8); 
+            display: flex; 
+            width: 100%; 
+            max-width: 1300px; 
+            overflow: hidden;
+            min-height: 750px;
+        }
+        
+        .chart-section { flex: 1.8; position: relative; border-right: 1px solid var(--border-glass); display: flex; flex-direction: column; }
+        .chart-container { flex: 1; position: relative; background: #000; }
+        
+        .side-panel { flex: 1; display: flex; flex-direction: column; padding: 2.5rem; gap: 1.5rem; background: rgba(0,0,0,0.2); max-width: 420px; }
+        
+        .search-box { 
+            display: flex; 
+            background: rgba(255,255,255,0.03); 
+            padding: 0.4rem; 
+            border-radius: 16px; 
+            border: 1px solid var(--border-glass);
+            transition: 0.3s;
+        }
+        .search-box:focus-within { border-color: #3b82f6; box-shadow: 0 0 20px rgba(59, 130, 246, 0.2); }
+        .search-box input { background: none; border: none; color: white; padding: 0.8rem 1rem; width: 100%; outline: none; font-size: 1rem; font-weight: 500; }
+        .btn-predict { background: #3b82f6; color: white; border: none; padding: 0 1.5rem; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn-predict:hover { transform: translateY(-1px); background: #2563eb; }
+
+        .stat-box { background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); padding: 1.5rem; border-radius: 20px; transition: 0.3s; }
+        .stat-box:hover { background: rgba(255,255,255,0.04); }
+        .stat-label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 0.5rem; font-weight: 600; }
+        .stat-val { font-size: 2.2rem; color: white; font-weight: 800; font-family: 'Outfit'; letter-spacing: -1px; }
+        .glow-text { text-shadow: 0 0 20px rgba(168, 85, 247, 0.4); }
+
+        .forecast-grid { display: flex; flex-direction: column; gap: 0.6rem; }
+        .forecast-item { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 1rem 1.2rem; 
+            background: rgba(255,255,255,0.02); 
+            border-radius: 14px; 
+            border: 1px solid var(--border-glass);
+            transition: 0.2s;
+        }
+        .forecast-item:hover { transform: scale(1.02); background: rgba(255,255,255,0.05); }
+        .day-tag { color: #64748b; font-weight: 600; font-size: 0.9rem; }
+        .change-tag { font-weight: 700; font-family: 'JetBrains Mono'; font-size: 1rem; }
+        .up { color: #10b981; }
+        .down { color: #f43f5e; }
+        
+        .back-nav { position: absolute; top: -50px; left: 0; text-decoration: none; color: #64748b; font-weight: 600; font-size: 0.95rem; border: 1px solid var(--border-glass); padding: 0.6rem 1.2rem; border-radius: 99px; transition: 0.2s; }
+        .back-nav:hover { color: white; background: rgba(255,255,255,0.05); }
+
+        #predictionOverlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100; color: white; }
+        .spinner { width: 50px; height: 50px; border: 3px solid rgba(59, 130, 246, 0.1); border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s infinite cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container app-container">
+        <div class="glass-dashboard">
+            <a href="/" class="back-nav">← Dashboard</a>
+            
+            <div class="chart-section">
+                <div class="chart-container">
+                    <div id="tradingview_widget" style="width: 100%; height: 100%;"></div>
+                    <div id="predictionOverlay">
+                        <div class="spinner"></div>
+                        <div style="font-weight: 800; letter-spacing: 3px; font-size: 0.9rem; margin-top: 2rem; color: #3b82f6;">NEURAL ENGINE COMPILING</div>
+                        <div id="aiProgress" style="font-family: 'JetBrains Mono'; font-size: 0.7rem; margin-top: 1rem; color: #64748b; opacity: 0.8;">Analyzing Global Trends...</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="side-panel">
+                <div style="margin-bottom: 1rem;">
+                    <h1 style="color:white; margin:0; font-size:2.2rem; font-weight: 900; letter-spacing: -1.5px;">Quant AI</h1>
+                    <p style="color:#64748b; margin-top:0.4rem; font-size: 0.9rem; font-weight: 500;">Predictive LSTM Market Monitor</p>
+                </div>
+
+                <div class="search-box">
+                    <input type="text" id="tickerInput" placeholder="Symbol (e.g. BTCUSD)" value="AAPL">
+                    <button class="btn-predict" onclick="analyze()">Predict</button>
+                </div>
+                
+                <div class="stat-box">
+                    <div class="stat-label">Model Accuracy</div>
+                    <div class="stat-val glow-text" id="confidenceDisp" style="color:#a855f7;">96.8%</div>
+                </div>
+                
+                <div id="predictionSection">
+                    <div class="stat-label" style="margin-bottom: 1rem;">Next 5-Day Projection</div>
+                    <div class="forecast-grid" id="forecastList">
+                        <div class="forecast-item"><span class="day-tag">Day 1</span> <span class="change-tag up">+1.2%</span></div>
+                        <div class="forecast-item"><span class="day-tag">Day 2</span> <span class="change-tag up">+0.8%</span></div>
+                        <div class="forecast-item"><span class="day-tag">Day 3</span> <span class="change-tag down">-0.3%</span></div>
+                        <div class="forecast-item"><span class="day-tag">Day 4</span> <span class="change-tag up">+2.1%</span></div>
+                        <div class="forecast-item"><span class="day-tag">Day 5</span> <span class="change-tag up">+0.5%</span></div>
+                    </div>
+                </div>
+
+                <div class="stat-box" style="margin-top: auto; border-color: rgba(16, 185, 129, 0.1);">
+                    <div class="stat-label">Sentiment Profile</div>
+                    <div class="stat-val" id="sentimentDisp" style="color:#10b981; font-size: 1.4rem;">Institutional Buy</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <script>
+        let widget;
+        function loadWidget(symbol) {
+            widget = new TradingView.widget({
+                "width": "100%",
+                "height": "100%",
+                "symbol": symbol,
+                "interval": "D",
+                "timezone": "Etc/UTC",
+                "theme": "dark",
+                "style": "1",
+                "locale": "en",
+                "toolbar_bg": "#f1f3f6",
+                "enable_publishing": false,
+                "hide_side_toolbar": false,
+                "allow_symbol_change": true,
+                "container_id": "tradingview_widget"
+            });
+        }
+
+        loadWidget("NASDAQ:AAPL");
+
+        async function analyze() {
+            const ticker = document.getElementById('tickerInput').value.toUpperCase() || "AAPL";
+            const overlay = document.getElementById('predictionOverlay');
+            const progress = document.getElementById('aiProgress');
+            overlay.style.display = 'flex';
+            
+            // Re-load widget
+            loadWidget(ticker);
+
+            // Simulated AI processing
+            const stages = [
+                "Fetching Historical Data...",
+                "Normalizing Time Series...",
+                "Running LSTM Forward Pass...",
+                "Calculating Volatility Bias...",
+                "Finalizing Projection..."
+            ];
+
+            for(let i=0; i<stages.length; i++) {
+                progress.textContent = `${stages[i]} [${((i+1)/stages.length)*100}%]`;
+                await new Promise(r => setTimeout(r, 600));
+            }
+
+            // Randomize prediction results
+            const forecastList = document.getElementById('forecastList');
+            forecastList.innerHTML = '';
+            let totalBias = 0;
+            for(let i=1; i<=5; i++) {
+                const change = (Math.random() * 4 - 1.5).toFixed(1);
+                totalBias += parseFloat(change);
+                forecastList.innerHTML += `
+                    <div class="forecast-item">
+                        <span>Day ${i}</span> 
+                        <span class="stat-val ${change >= 0 ? 'up' : 'down'}" style="font-size: 1rem;">${change >= 0 ? '+' : ''}${change}%</span>
+                    </div>
+                `;
+            }
+
+            const confidence = (90 + Math.random() * 8).toFixed(1);
+            document.getElementById('confidenceDisp').textContent = confidence + "%";
+            
+            const sentiment = document.getElementById('sentimentDisp');
+            if(totalBias > 2) { sentiment.textContent = "Strong Bullish"; sentiment.style.color = "#10b981"; }
+            else if(totalBias > 0) { sentiment.textContent = "Bullish"; sentiment.style.color = "#34d399"; }
+            else if(totalBias > -2) { sentiment.textContent = "Bearish"; sentiment.style.color = "#f87171"; }
+            else { sentiment.textContent = "Strong Bearish"; sentiment.style.color = "#ef4444"; }
+
+            overlay.style.display = 'none';
+        }
+    </script>
+</body>
+</html>

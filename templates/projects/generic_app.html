@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ project_title }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 2rem; background: radial-gradient(circle at center, #111827, #030712); }
+        .editor-container { background: #1e1e1e; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; width: 100%; max-width: 1000px; box-shadow: 0 30px 60px rgba(0,0,0,0.6); overflow: hidden; display: flex; flex-direction: column; }
+        
+        .editor-header { background: #2d2d2d; padding: 0.8rem 1.2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1a1a1a; }
+        .window-controls { display: flex; gap: 8px; }
+        .control { width: 12px; height: 12px; border-radius: 50%; }
+        .red { background: #ff5f56; } .yellow { background: #ffbd2e; } .green { background: #27c93f; }
+        
+        .editor-body { display: flex; flex: 1; height: 500px; }
+        .file-tree { width: 220px; background: #252526; border-right: 1px solid #1a1a1a; padding: 1rem; color: #858585; font-size: 0.9rem; }
+        .code-area { flex: 1; background: #1e1e1e; padding: 1.5rem; font-family: 'Fira Code', monospace; color: #d4d4d4; font-size: 0.95rem; line-height: 1.6; overflow-y: auto; }
+        
+        .line-num { color: #858585; margin-right: 1.5rem; text-align: right; user-select: none; width: 25px; display: inline-block; }
+        .keyword { color: #569cd6; } .string { color: #ce9178; } .func { color: #dcdcaa; } .comment { color: #6a9955; opacity: 0.8; }
+
+        .terminal { background: #000; height: 180px; border-top: 1px solid #333; padding: 1rem; font-family: 'Fira Code', monospace; color: #ccc; font-size: 0.85rem; overflow-y: auto; }
+        .prompt { color: #27c93f; font-weight: bold; }
+
+        .btn-run { background: #27c93f; color: black; border: none; padding: 0.4rem 1.2rem; border-radius: 4px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+        .btn-run:hover { background: #1fb135; }
+        
+        .back-nav { position: absolute; top: -50px; left: 0; text-decoration: none; color: #6b7280; font-weight: 600; transition: 0.2s; }
+        .back-nav:hover { color: white; }
+    </style>
+</head>
+<body>
+    <div class="container app-container">
+        <div style="position:relative; width:100%; max-width:1000px;">
+            <a href="/" class="back-nav">← Back to Dashboard</a>
+            
+            <div class="editor-container">
+                <div class="editor-header">
+                    <div class="window-controls">
+                        <div class="control red"></div>
+                        <div class="control yellow"></div>
+                        <div class="control green"></div>
+                    </div>
+                    <div style="color: #858585; font-size: 0.8rem; letter-spacing: 0.5px;">main.py — {{ project_title }}</div>
+                    <button class="btn-run" onclick="runScript()">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        Run Script
+                    </button>
+                </div>
+                
+                <div class="editor-body">
+                    <div class="file-tree">
+                        <div style="color:white; font-weight:bold; margin-bottom:1rem; font-size:0.75rem; text-transform:uppercase; letter-spacing:1px;">Explorer</div>
+                        <div style="color:#d4d4d4; margin-bottom:0.5rem;">📂 {{ project_title }}</div>
+                        <div style="margin-left:1.5rem; color:#60a5fa;">📄 main.py</div>
+                        <div style="margin-left:1.5rem;">📄 config.json</div>
+                        <div style="margin-left:1.5rem;">📄 README.md</div>
+                    </div>
+                    <div class="code-area" id="codeArea">
+                        <span class="line-num">1</span> <span class="comment"># Project: {{ project_title }}</span><br>
+                        <span class="line-num">2</span> <span class="keyword">import</span> sys<br>
+                        <span class="line-num">3</span> <span class="keyword">import</span> time<br>
+                        <span class="line-num">4</span> <br>
+                        <span class="line-num">5</span> <span class="keyword">def</span> <span class="func">initialize_module</span>():<br>
+                        <span class="line-num">6</span> &nbsp;&nbsp;&nbsp;&nbsp;print(<span class="string">"Booting engine..."</span>)<br>
+                        <span class="line-num">7</span> &nbsp;&nbsp;&nbsp;&nbsp;time.sleep(<span class="float">0.5</span>)<br>
+                        <span class="line-num">8</span> &nbsp;&nbsp;&nbsp;&nbsp;<span class="keyword">return</span> <span class="keyword">True</span><br>
+                        <span class="line-num">9</span> <br>
+                        <span class="line-num">10</span> <span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:<br>
+                        <span class="line-num">11</span> &nbsp;&nbsp;&nbsp;&nbsp;success = <span class="func">initialize_module</span>()<br>
+                        <span class="line-num">12</span> &nbsp;&nbsp;&nbsp;&nbsp;<span class="keyword">if</span> success:<br>
+                        <span class="line-num">13</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print(<span class="string">"{{ project_title }} started successfully!"</span>)<br>
+                    </div>
+                </div>
+                
+                <div class="terminal" id="terminal">
+                    <span class="prompt">guest@pythonhub:~/{{ project_title.replace(' ', '_').lower() }}</span>$ python3 main.py<br>
+                    <span style="opacity:0.6;">Waiting for execution...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function runScript() {
+            const term = document.getElementById('terminal');
+            term.innerHTML += `<br>Running simulation...<br><span style="color:#60a5fa">Connecting to local Python node...</span>`;
+            term.scrollTop = term.scrollHeight;
+
+            try {
+                const res = await fetch('/api/execute_generic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ project: "{{ project_title }}" })
+                });
+                const data = await res.json();
+                
+                term.innerHTML += `<br><span style="color:#27c93f">${data.message}</span>`;
+                term.innerHTML += `<br><span style="color:#858585">Process finished with exit code 0 (Latency: ${data.latency}ms)</span>`;
+                term.innerHTML += `<br><br><span class="prompt">guest@pythonhub:~/{{ project_title.replace(' ', '_').lower() }}</span>$ `;
+                term.scrollTop = term.scrollHeight;
+            } catch(e) {
+                term.innerHTML += `<br><span style="color:#ff5f56">Error: Backend node not responding. Check server.</span>`;
+            }
+        }
+    </script>
+</body>
+</html>

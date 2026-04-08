@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Visual Blockchain Demo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        :root {
+            --accent: #10b981;
+            --bg-deep: #020617;
+            --card-glass: rgba(15, 23, 42, 0.75);
+            --border-glass: rgba(255, 255, 255, 0.1);
+        }
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; text-align: center; background: radial-gradient(circle at top right, #0f172a, #020617); padding: 2rem; }
+        .glass-dashboard { 
+            background: var(--card-glass); 
+            backdrop-filter: blur(40px); 
+            border: 1px solid var(--border-glass); 
+            border-radius: 40px; 
+            padding: 3rem; 
+            box-shadow: 0 50px 120px rgba(0,0,0,0.8); 
+            display: flex; 
+            flex-direction: column; 
+            gap: 2.5rem; 
+            width: 100%; 
+            max-width: 1300px; 
+            position:relative; 
+            min-height: 750px; 
+        }
+        
+        .chain-visualizer { 
+            flex: 1; 
+            display: flex; 
+            align-items: center; 
+            gap: 2.5rem; 
+            overflow-x: auto; 
+            padding: 2.5rem 1rem; 
+            scroll-behavior: smooth; 
+            min-height: 380px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 24px;
+            border: 1px solid var(--border-glass);
+        }
+        .chain-visualizer::-webkit-scrollbar { height: 10px; }
+        .chain-visualizer::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 99px; }
+        
+        .block { 
+            background: rgba(30, 41, 59, 0.6); 
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-glass); 
+            border-radius: 20px; 
+            min-width: 320px; 
+            padding: 1.8rem; 
+            text-align: left; 
+            position: relative; 
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            animation: slideIn 0.6s ease-out; 
+        }
+        .block:hover { transform: translateY(-10px); border-color: rgba(255,255,255,0.2); }
+        .block.mining { border-color: #f59e0b; box-shadow: 0 15px 40px rgba(245, 158, 11, 0.15); }
+        .block.valid { border-color: var(--accent); box-shadow: 0 15px 40px rgba(16, 185, 129, 0.15); }
+        
+        @keyframes slideIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
+
+        .block-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.8rem; }
+        .block-num { font-weight: 900; color: #60a5fa; font-family: 'Outfit'; font-size: 1.1rem; }
+        .block-status { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; padding: 0.3rem 0.6rem; border-radius: 6px; font-weight: 800; }
+        .status-mining { background: rgba(245, 158, 11, 0.1); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.2); }
+        .status-valid { background: rgba(16, 185, 129, 0.1); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.2); }
+
+        .hash-box { font-family: 'JetBrains Mono'; font-size: 0.8rem; word-break: break-all; color: #94a3b8; padding: 1rem; background: rgba(0,0,0,0.4); border-radius: 12px; border: 1px solid rgba(255,255,255,0.03); margin-top: 0.5rem; line-height: 1.4; }
+        
+        .controls { display: flex; gap: 2rem; justify-content: center; align-items: center; }
+        .btn-mine { background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 1.2rem 3.5rem; border-radius: 16px; font-weight: 800; cursor: pointer; transition: 0.3s; font-size: 1.2rem; box-shadow: 0 10px 30px rgba(16, 185, 129, 0.3); }
+        .btn-mine:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 20px 50px rgba(16, 185, 129, 0.5); }
+        .btn-mine:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+        .telemetry-row { display: flex; gap: 2rem; justify-content: flex-start; }
+        .tel-box { background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); padding: 1.2rem 1.8rem; border-radius: 18px; text-align: left; min-width: 180px; }
+        .tel-label { font-size: 0.7rem; color: #64748b; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 0.4rem; font-weight: 700; }
+        .tel-val { font-size: 1.4rem; color: white; font-weight: 800; font-family: 'Outfit'; }
+
+        .ledger { background: rgba(0,0,0,0.3); border: 1px solid var(--border-glass); border-radius: 20px; padding: 2rem; text-align: left; }
+        .ledger-title { font-size: 0.8rem; color: #64748b; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 1.5rem; font-weight: 800; }
+        .tx-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.2rem; }
+        .tx-item { background: rgba(255,255,255,0.02); padding: 1rem; border-radius: 12px; border: 1px solid var(--border-glass); font-size: 0.9rem; font-weight: 500; }
+
+        .back-nav { position: absolute; top: -50px; left: 0; text-decoration: none; color: #64748b; font-weight: 600; font-size: 0.95rem; border: 1px solid var(--border-glass); padding: 0.6rem 1.2rem; border-radius: 99px; transition: 0.2s; }
+        .back-nav:hover { color: white; background: rgba(255,255,255,0.05); }
+    </style>
+</head>
+<body>
+    <div class="container app-container">
+        <div class="glass-dashboard">
+            <a href="/" class="back-nav">← Dashboard</a>
+            
+            <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                <div style="text-align: left;">
+                    <h1 style="color:white; margin:0; font-size:2.8rem; font-weight: 900; letter-spacing: -1.5px;">CoreChain 2.0</h1>
+                    <p style="color:#64748b; margin-top:0.4rem; font-size: 1rem; font-weight: 500;">Distributed Ledger Consensus Node</p>
+                </div>
+                <div class="telemetry-row">
+                    <div class="tel-box">
+                        <div class="tel-label">Avg. Block Time</div>
+                        <div class="tel-val" style="color:#60a5fa;">12.4s</div>
+                    </div>
+                    <div class="tel-box">
+                        <div class="tel-label">Network Difficulty</div>
+                        <div class="tel-val" style="color:#a855f7;">4.2 TH/s</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chain-visualizer" id="chain">
+                <!-- Blocks injected here -->
+            </div>
+
+            <div class="ledger">
+                <div class="ledger-title">Mempool Transactions</div>
+                <div class="tx-list" id="pendingTx">
+                    <div class="tx-item"><span style="color:#60a5fa">0x8a...4b</span> → <span style="color:#10b981">0x3f...92</span>: 1.5 BTC</div>
+                    <div class="tx-item"><span style="color:#60a5fa">0x1c...72</span> → <span style="color:#10b981">0xe4...11</span>: 4.2 BTC</div>
+                    <div class="tx-item"><span style="color:#60a5fa">0x59...ee</span> → <span style="color:#10b981">0xa1...08</span>: 0.8 BTC</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-mine" id="mineBtn" onclick="mineBlock()">Initiate Genesis Protocol</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let blockCount = 0;
+        let lastHash = "0000000000000000000000000000000000000000000000000000000000000000";
+        const chainEl = document.getElementById('chain');
+
+        function generateHash() {
+            return Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+        }
+
+        function createBlockUI(num, pHash) {
+            const div = document.createElement('div');
+            div.className = 'block mining';
+            div.id = `block-${num}`;
+            div.innerHTML = `
+                <div class="block-header">
+                    <span class="block-num">BLOCK #${num}</span>
+                    <span class="block-status status-mining" id="status-${num}">Mining...</span>
+                </div>
+                <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.3rem;">Previous Hash:</div>
+                <div class="hash-box" style="margin-bottom: 1rem;">${pHash.substring(0, 32)}...</div>
+                <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.3rem;">Nonce: <span id="nonce-${num}" style="color:white">0</span></div>
+                <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.3rem;">Current Hash:</div>
+                <div class="hash-box" id="hash-${num}">Searching for valid hash...</div>
+            `;
+            return div;
+        }
+
+        async function mineBlock() {
+            const btn = document.getElementById('mineBtn');
+            btn.disabled = true;
+            
+            blockCount++;
+            const newBlock = createBlockUI(blockCount, lastHash);
+            chainEl.appendChild(newBlock);
+            chainEl.scrollLeft = chainEl.scrollWidth;
+
+            // Simulate Proof of Work
+            const nonceEl = document.getElementById(`nonce-${blockCount}`);
+            const hashEl = document.getElementById(`hash-${blockCount}`);
+            const statusEl = document.getElementById(`status-${blockCount}`);
+            
+            for(let i=0; i<30; i++) {
+                nonceEl.textContent = Math.floor(Math.random() * 999999);
+                hashEl.textContent = generateHash();
+                await new Promise(r => setTimeout(r, 60));
+            }
+
+            // Success
+            lastHash = "0000" + generateHash().substring(4);
+            hashEl.textContent = lastHash;
+            hashEl.style.color = "#10b981";
+            newBlock.className = 'block valid';
+            statusEl.textContent = 'Validated';
+            statusEl.className = 'block-status status-valid';
+
+            // Reset pending transactions
+            const txList = document.getElementById('pendingTx');
+            txList.innerHTML = `<div style="color:var(--text-muted); font-size:0.9rem;">Transactions for Block #${blockCount} confirmed! Generating new pool...</div>`;
+            
+            setTimeout(() => {
+                const wallets = ["Wallet_X", "Wallet_Y", "Wallet_Z", "Wallet_K", "Wallet_M", "Wallet_P"];
+                txList.innerHTML = '';
+                for(let i=0; i<3; i++) {
+                    const w1 = wallets[Math.floor(Math.random()*wallets.length)];
+                    const w2 = wallets[Math.floor(Math.random()*wallets.length)];
+                    const val = (Math.random()*10).toFixed(1);
+                    txList.innerHTML += `<div class="tx-item"><span style="color:#60a5fa">${w1}</span> &rarr; <span style="color:#10b981">${w2}</span>: ${val} BTC</div>`;
+                }
+                btn.disabled = false;
+            }, 1000);
+        }
+
+        // Genesis Block
+        mineBlock();
+    </script>
+</body>
+</html>

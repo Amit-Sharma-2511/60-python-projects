@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ project_title }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .app-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 90vh; text-align: center; }
+        .glass-dashboard { background: rgba(10, 15, 30, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; padding: 2rem; box-shadow: 0 30px 60px rgba(0,0,0,0.6); display: flex; gap: 2rem; width: 100%; max-width: 900px; position:relative; }
+        .canvas-container { position: relative; border-radius: 16px; overflow: hidden; border: 2px solid rgba(59, 130, 246, 0.3); box-shadow: 0 0 30px rgba(59, 130, 246, 0.2); background: #0f172a; }
+        .side-panel { flex: 1; display: flex; flex-direction: column; gap: 1.5rem; text-align: left; }
+        
+        .stat-box { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05); padding: 1.5rem; border-radius: 16px; }
+        .stat-label { font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+        .stat-val { font-size: 2rem; color: white; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+        .stat-val.active { color: #10b981; text-shadow: 0 0 10px rgba(16,185,129,0.5); }
+        .stat-val.warn { color: #f59e0b; }
+        .stat-val.danger { color: #ef4444; }
+
+        .toggle-container { margin-top: auto; display:flex; align-items:center; gap: 1rem; background: rgba(59, 130, 246, 0.1); padding: 1rem 1.5rem; border-radius: 12px; border: 1px solid rgba(59, 130, 246, 0.2); }
+        /* Switch CSS */
+        .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255,255,255,0.2); transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #3b82f6; }
+        input:checked + .slider:before { transform: translateX(26px); }
+
+        .back-nav { position: absolute; top: -40px; left: 0; text-decoration: none; color: var(--text-muted); font-weight: 500; transition: color 0.2s; }
+        .back-nav:hover { color: white; }
+    </style>
+</head>
+<body>
+    <div class="orbs" aria-hidden="true"><div class="orb o1" style="background: rgba(59, 130, 246, 0.15)"></div></div>
+    
+    <div class="container app-container">
+        <div class="glass-dashboard">
+            <a href="/" class="back-nav">&larr; Back to Dashboard</a>
+            
+            <div class="canvas-container">
+                <canvas id="simCanvas" width="400" height="500"></canvas>
+            </div>
+            
+            <div class="side-panel">
+                <div>
+                    <h1 style="color:white; margin:0; font-size:2rem;">AutoDrive AI</h1>
+                    <p style="color:var(--text-muted); margin-top:0.5rem;">Neural Vision & Path Planning Sim</p>
+                </div>
+                
+                <div class="stat-box">
+                    <div class="stat-label">System Status</div>
+                    <div class="stat-val active" id="sysStatus">ENGAGED</div>
+                </div>
+                
+                <div style="display:flex; gap:1rem;">
+                    <div class="stat-box" style="flex:1;">
+                        <div class="stat-label">Generation (Tries)</div>
+                        <div class="stat-val" id="genDisp" style="color:#a855f7;">1</div>
+                    </div>
+                    <div class="stat-box" style="flex:1;">
+                        <div class="stat-label">High Score</div>
+                        <div class="stat-val active" id="highDisp">0</div>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:1rem;">
+                    <div class="stat-box" style="flex:1;">
+                        <div class="stat-label">Speed</div>
+                        <div class="stat-val" id="speedDisp">65 <span style="font-size:1rem;color:gray;">MPH</span></div>
+                    </div>
+                    <div class="stat-box" style="flex:1;">
+                        <div class="stat-label">Obstacles</div>
+                        <div class="stat-val warn" id="obsDisp">0</div>
+                    </div>
+                </div>
+
+                <div class="stat-box">
+                    <div class="stat-label">Learning Metric (Exploration Rate)</div>
+                    <div class="stat-val" id="lidarDisp" style="color:#60a5fa;">30% Random</div>
+                </div>
+                
+                <div class="toggle-container">
+                    <div style="flex:1; text-align:left;">
+                        <div style="font-weight:700; color:white;">Q-Learning Autopilot</div>
+                        <div style="font-size:0.85rem; color:var(--text-muted);">AI explicitly learns from crashes via Q-Table</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="autopilotToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width; const H = canvas.height;
+        
+        // Polyfill for roundRect
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+                if (w < 2 * r) r = w / 2;
+                if (h < 2 * r) r = h / 2;
+                this.beginPath();
+                this.moveTo(x + r, y);
+                this.arcTo(x + w, y, x + w, y + h, r);
+                this.arcTo(x + w, y + h, x, y + h, r);
+                this.arcTo(x, y + h, x, y, r);
+                this.arcTo(x, y, x + w, y, r);
+                this.closePath();
+                return this;
+            }
+        }
+
+        let autopilot = true;
+        document.getElementById('autopilotToggle').addEventListener('change', (e) => {
+            autopilot = e.target.checked;
+            document.getElementById('sysStatus').textContent = autopilot ? 'LEARNING ENABLED' : 'MANUAL';
+            document.getElementById('sysStatus').className = 'stat-val ' + (autopilot ? 'active' : 'warn');
+            if(!autopilot) {
+                car.lane = Math.max(0, Math.min(2, (car.x - laneW/2) / laneW));
+            }
+        });
+
+        // Sim State
+        let laneCount = 3;
+        let laneW = W / laneCount;
+        let carW = 40, carH = 80;
+        let car = { x: laneW/2, y: H - 100, targetX: laneW/2, lane: 1 }; 
+        car.targetX = laneW * car.lane + laneW/2;
+        car.x = car.targetX;
+
+        let obstacles = [];
+        let speed = 8;
+        let roadOffset = 0;
+        let score = 0;
+        
+        let keys = {};
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+
+        // --- Q-LEARNING MACHINE LEARNING SYSTEM ---
+        let qTable = {};
+        let generation = 1;
+        let highScore = 0;
+        let learningRate = 0.6; 
+        let discount = 0.8;
+        let exploreRate = 0.4; 
+        let lastState = null;
+        let lastAction = null;
+
+        function getState() {
+            // Evaluates environment 250px ahead. 1 if obstacle, 0 if clear.
+            const look = 350;
+            const isObs = (l) => obstacles.find(o => o.lane === l && (car.y - o.y) > 0 && (car.y - o.y) < look) ? 1 : 0;
+            // Also treat screen edges as permanent walls
+            let lBound = Math.round(car.lane) <= 0 ? 1 : isObs(Math.round(car.lane) - 1);
+            let cBound = isObs(Math.round(car.lane));
+            let rBound = Math.round(car.lane) >= 2 ? 1 : isObs(Math.round(car.lane) + 1);
+            return `${lBound}_${cBound}_${rBound}`;
+        }
+
+        function decideAction(state) {
+            if (!qTable[state]) qTable[state] = { "-1": 0, "0": 0, "1": 0 };
+            
+            // Exploration
+            if (Math.random() < exploreRate) {
+                const moves = [-1, 0, 1];
+                return moves[Math.floor(Math.random() * moves.length)];
+            }
+            
+            // Exploitation (Pick highest learned value)
+            let bestA = 0;
+            let maxQ = -Infinity;
+            for (let a of [-1, 0, 1]) {
+                if (qTable[state][a] > maxQ) {
+                    maxQ = qTable[state][a];
+                    bestA = a;
+                }
+            }
+            return bestA;
+        }
+
+        function updateQ(state, action, reward, nextState) {
+            if (!qTable[state]) qTable[state] = { "-1": 0, "0": 0, "1": 0 };
+            if (!qTable[nextState]) qTable[nextState] = { "-1": 0, "0": 0, "1": 0 };
+            
+            let maxNext = Math.max(...Object.values(qTable[nextState]));
+            qTable[state][action] = qTable[state][action] + learningRate * (reward + discount * maxNext - qTable[state][action]);
+        }
+        // ------------------------------------------
+
+        function reset() {
+            // IF CRASHED: Deeply punish the AI for the last action it took
+            if (autopilot && lastState !== null) {
+                updateQ(lastState, lastAction, -1000, getState());
+                generation++;
+                exploreRate = Math.max(0.01, exploreRate * 0.90); // Learn faster, decrease random chaos
+                document.getElementById('genDisp').textContent = generation;
+                document.getElementById('lidarDisp').textContent = (exploreRate*100).toFixed(1) + "% Random";
+            }
+            
+            if (score > highScore) {
+                highScore = score;
+                document.getElementById('highDisp').textContent = highScore;
+            }
+
+            obstacles = [];
+            car.lane = 1;
+            car.targetX = laneW * car.lane + laneW/2;
+            car.x = car.targetX;
+            score = 0;
+            speed = 8;
+        }
+
+        function drawCar(x, y, color) {
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 15;
+            ctx.roundRect(x - carW/2, y - carH/2, carW, carH, 8);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(x - carW/2 + 5, y + carH/2 - 5, 8, 5);
+            ctx.fillRect(x + carW/2 - 13, y + carH/2 - 5, 8, 5);
+        }
+
+        function update() {
+            speed = 8 + Math.min(score/500, 10);
+            document.getElementById('speedDisp').innerHTML = Math.floor(speed * 8) + ' <span style="font-size:1rem;color:gray;">MPH</span>';
+            
+            // Generate Obstacles (increasing difficulty slightly)
+            if (Math.random() < 0.025 + (score/150000)) {
+                let l = Math.floor(Math.random() * laneCount);
+                if(!obstacles.find(o => o.lane === l && o.y < 250)) {
+                    obstacles.push({ lane: l, y: -100 });
+                }
+            }
+            
+            obstacles.forEach(o => o.y += speed * 0.65); 
+            obstacles = obstacles.filter(o => o.y < H + 100);
+            document.getElementById('obsDisp').textContent = obstacles.length;
+            
+            // --- AI Q-LEARNING EVENT LOOP ---
+            let curState = getState();
+            
+            if (autopilot) {
+                let reward = 1; // Reward for staying alive
+                if (lastState !== null) updateQ(lastState, lastAction, reward, curState);
+                
+                let acts = decideAction(curState);
+                let rawL = Math.round(car.lane) + acts;
+                if (rawL >= 0 && rawL <= 2) {
+                    car.lane = rawL;
+                } else { // Punish hitting invisible walls
+                    updateQ(curState, acts, -500, curState);
+                }
+                
+                lastState = curState;
+                lastAction = acts;
+            } else {
+                // IMITATION LEARNING: Treat human as an expert
+                let humanAction = 0;
+                if (keys['ArrowLeft']) { car.lane = Math.max(0, car.lane - 0.08); humanAction = -1; }
+                if (keys['ArrowRight']) { car.lane = Math.min(2, car.lane + 0.08); humanAction = 1; }
+                
+                // Reward the AI for what the human did (assuming human knows best)
+                updateQ(curState, humanAction, 2, getState()); 
+                
+                lastState = curState;
+                lastAction = humanAction;
+                
+                document.getElementById('sysStatus').textContent = 'IMITATION LEARNING';
+                document.getElementById('sysStatus').className = 'stat-val warn';
+            }
+            
+            car.targetX = laneW * Math.round(car.lane) + laneW/2;
+            if(!autopilot) car.targetX = laneW * car.lane + laneW/2; 
+            
+            car.x += (car.targetX - car.x) * 0.2;
+            
+            // Collision
+            obstacles.forEach(o => {
+                let ox = laneW * o.lane + laneW/2;
+                if (Math.abs(car.x - ox) < carW && Math.abs(car.y - o.y) < carH * 0.8) {
+                    // Update Q-table with a penalty for the human's failure too!
+                    updateQ(lastState, lastAction, -2000, getState());
+                    reset();
+                }
+            });
+            score++;
+        }
+
+        function draw() {
+            ctx.clearRect(0,0,W,H);
+            
+            roadOffset = (roadOffset + speed) % 60;
+            ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([30, 30]);
+            ctx.beginPath();
+            for(let i=1; i<laneCount; i++) {
+                ctx.moveTo(laneW * i, -60 + roadOffset);
+                ctx.lineTo(laneW * i, H);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            obstacles.forEach(o => drawCar(laneW * o.lane + laneW/2, o.y, '#f43f5e'));
+            drawCar(car.x, car.y, '#3b82f6');
+            
+            if(autopilot) {
+                ctx.beginPath();
+                ctx.moveTo(car.x, car.y - carH/2);
+                ctx.arc(car.x, car.y - carH/2, 100, Math.PI + Math.PI/4, Math.PI*2 - Math.PI/4);
+                ctx.fillStyle = 'rgba(59, 130, 246, 0.15)';
+                ctx.fill();
+            }
+        }
+
+        function loop() { update(); draw(); requestAnimationFrame(loop); }
+        loop();
+    </script>
+</body>
+</html>
